@@ -1,73 +1,99 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
+import '../services/repository_provider.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  static const crops = [
-    Crop('Maize', 'Field A', 'Growing', 45000),
-    Crop('Cassava', 'Field B', 'Ready to harvest', 80000),
-    Crop('Tomato', 'Field C', 'Needs watering', 30000),
-  ];
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
 
-  static const listings = [
-    Listing('Cassava', 'Amina Ngo', 'Mbalmayo', 120, 250),
-    Listing('Tomato', 'Paul Essomba', 'Obala', 60, 400),
-    Listing('Maize', 'Grace Tabi', 'Bafia', 200, 180),
-  ];
+class _HomeScreenState extends State<HomeScreen> {
+  List<Crop> _crops = [];
+  FarmSummary? _summary;
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final crops = await repository.getCrops();
+      final summary = await repository.getSummary();
+      if (!mounted) return;
+      setState(() {
+        _crops = crops;
+        _summary = summary;
+        _loading = false;
+      });
+    } on RepositoryException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.message;
+        _loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final summary = _summary;
     return Scaffold(
       appBar: AppBar(title: const Text('AgriCarnet Market')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const _SummaryCard(),
-          const SizedBox(height: 16),
-          Text('My crops', style: textTheme.titleLarge),
-          for (final c in crops)
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.eco)),
-                title: Text(c.name),
-                subtitle: Text('${c.field} - ${c.status}'),
-                trailing: Text('${c.profitXaf} XAF'),
-              ),
+      body: _body(summary),
+    );
+  }
+
+  Widget _body(FarmSummary? summary) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_error != null || summary == null) {
+      return Center(child: Text(_error ?? 'No data'));
+    }
+    final textTheme = Theme.of(context).textTheme;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _SummaryCard(summary: summary),
+        const SizedBox(height: 16),
+        Text('My crops', style: textTheme.titleLarge),
+        for (final c in _crops)
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.eco)),
+              title: Text(c.name),
+              subtitle: Text('${c.fieldName} - ${c.status.label}'),
+              trailing: Text('${summary.profitByCropId[c.id] ?? 0} XAF'),
             ),
-          const SizedBox(height: 16),
-          Text('Market listings', style: textTheme.titleLarge),
-          for (final l in listings)
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.storefront)),
-                title: Text('${l.crop} - ${l.quantityKg} kg'),
-                subtitle: Text('${l.farmer}, ${l.village}'),
-                trailing: Text('${l.priceXafPerKg} XAF/kg'),
-              ),
-            ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard();
+  const _SummaryCard({required this.summary});
+
+  final FarmSummary summary;
 
   @override
   Widget build(BuildContext context) {
-    return const Card(
+    return Card(
       child: Padding(
-        padding: EdgeInsets.all(16),
+        padding: const EdgeInsets.all(16),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _Stat('Expenses', '85 000 XAF'),
-            _Stat('Sales', '240 000 XAF'),
-            _Stat('Profit', '155 000 XAF'),
+            _Stat('Expenses', '${summary.expensesXaf} XAF'),
+            _Stat('Sales', '${summary.salesXaf} XAF'),
+            _Stat('Profit', '${summary.profitXaf} XAF'),
           ],
         ),
       ),
