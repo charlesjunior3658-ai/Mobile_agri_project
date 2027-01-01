@@ -4,7 +4,9 @@ import '../models/models.dart';
 import '../services/repository_provider.dart';
 
 class CropFormScreen extends StatefulWidget {
-  const CropFormScreen({super.key});
+  final Crop? crop;
+
+  const CropFormScreen({super.key, this.crop});
 
   @override
   State<CropFormScreen> createState() => _CropFormScreenState();
@@ -20,6 +22,21 @@ class _CropFormScreenState extends State<CropFormScreen> {
   DateTime? _plantingDate;
 
   bool _isSaving = false;
+
+  bool get _isEditing => widget.crop != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Fill the form when editing an existing crop.
+    if (widget.crop != null) {
+      _nameController.text = widget.crop!.name;
+      _fieldController.text = widget.crop!.fieldName;
+      _selectedStatus = widget.crop!.status;
+      _plantingDate = widget.crop!.plantingDate;
+    }
+  }
 
   @override
   void dispose() {
@@ -61,19 +78,28 @@ class _CropFormScreenState extends State<CropFormScreen> {
 
     try {
       final crop = Crop(
+        id: widget.crop?.id ?? '',
         name: _nameController.text.trim(),
         fieldName: _fieldController.text.trim(),
         status: _selectedStatus,
         plantingDate: _plantingDate!,
       );
 
-      await repository.addCrop(crop);
+      if (_isEditing) {
+        await repository.updateCrop(crop);
+      } else {
+        await repository.addCrop(crop);
+      }
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Crop added successfully!'),
+        SnackBar(
+          content: Text(
+            _isEditing
+                ? 'Crop updated successfully!'
+                : 'Crop added successfully!',
+          ),
           backgroundColor: Colors.green,
         ),
       );
@@ -100,16 +126,19 @@ class _CropFormScreenState extends State<CropFormScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add a Crop')),
+      appBar: AppBar(title: Text(_isEditing ? 'Edit Crop' : 'Add a Crop')),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Form(
           key: _formKey,
           child: ListView(
             children: [
-              const Text(
-                'Add a new crop',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+              Text(
+                _isEditing ? 'Update crop details' : 'Add a new crop',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
 
               const SizedBox(height: 20),
@@ -184,7 +213,8 @@ class _CropFormScreenState extends State<CropFormScreen> {
                 label: Text(
                   _plantingDate == null
                       ? 'Select planting date'
-                      : 'Planted on: ${_plantingDate!.day}/'
+                      : 'Planted on: '
+                            '${_plantingDate!.day}/'
                             '${_plantingDate!.month}/'
                             '${_plantingDate!.year}',
                 ),
@@ -199,7 +229,7 @@ class _CropFormScreenState extends State<CropFormScreen> {
                   onPressed: _isSaving ? null : _saveCrop,
                   child: _isSaving
                       ? const CircularProgressIndicator()
-                      : const Text('Save Crop'),
+                      : Text(_isEditing ? 'Update Crop' : 'Save Crop'),
                 ),
               ),
             ],
