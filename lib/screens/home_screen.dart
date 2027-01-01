@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/models.dart';
 import '../services/repository_provider.dart';
+import 'crop_form_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -47,6 +48,20 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('AgriCarnet Market')),
       body: _body(summary),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          final result = await Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const CropFormScreen()),
+          );
+
+          if (result == true) {
+            _load();
+          }
+        },
+        icon: const Icon(Icons.add),
+        label: const Text('Add Crop'),
+      ),
     );
   }
 
